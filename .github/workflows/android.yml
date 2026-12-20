@@ -5,52 +5,71 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # Use the SDK already installed on GitHub's Ubuntu runner.
-      # Do not invoke android-actions/setup-android@v3 here: the uploaded
-      # run failed because it requested the retired `sdkmanager tools` package.
-      - name: Configure Android SDK
+      # Use the SDK preinstalled on the runner (do not use android-actions/setup-android).
+      - name: Configure Android SDK, NDK and CMake
         shell: bash
         run: |
+          set -euo pipefail
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          if [ ! -d "$SDK" ]; then
-            echo "Android SDK not found: $SDK" >&2
-            exit 1
-          fi
+          test -d "$SDK" || { echo "Android SDK not found: $SDK" >&2; exit 1; }
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
           SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -path '*/bin/*' 2>/dev/null | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found under $SDK/cmdline-tools" >&2
-            exit 1
-          fi
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          test -n "$SDKMANAGER" || { echo "sdkmanager not found under $SDK/cmdline-tools" >&2; exit 1; }
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.31.6"
           test -f "$SDK/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
+          # Put the SDK's pinned CMake (which bundles Ninja) first on PATH
+          echo "$SDK/cmake/3.31.6/bin" >> "$GITHUB_PATH"
 
-      - uses: gradle/actions/setup-gradle@v4
+      # The repo has no Gradle wrapper, and AGP 8.7.3 needs Gradle >= 8.9,
+      # so install a known-good Gradle instead of trusting whatever is on the runner.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
       - name: Build qpdf for Android ARM64
         shell: bash
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          cmake --version
+          ninja --version
           bash scripts/build-qpdf-android-arm64.sh
+
+      - name: Upload native build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-build-logs
+          path: native-build-logs/
+          if-no-files-found: ignore
+
       - name: Confirm qpdf ARM64 asset exists
-        run: test -x app/src/main/assets/qpdf/arm64-v8a/qpdf
+        run: |
+          test -x app/src/main/assets/qpdf/arm64-v8a/qpdf
+          file app/src/main/assets/qpdf/arm64-v8a/qpdf
+
       - name: Build debug APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
           name: UltimatePDFCompressor-debug-arm64
