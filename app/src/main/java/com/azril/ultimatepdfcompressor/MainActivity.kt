@@ -95,31 +95,18 @@ class MainActivity : ComponentActivity() {
                     requireNotNull(src)
                     input.outputStream().use { dst -> src.copyTo(dst, 1024 * 1024) }
                 }
-                val arch = when (android.os.Build.SUPPORTED_ABIS.firstOrNull()) {
-                    "arm64-v8a" -> "arm64-v8a"
-                    "armeabi-v7a" -> "armeabi-v7a"
-                    "x86_64" -> "x86_64"
-                    else -> "unsupported"
-                }
-                val binary = File(filesDir, "bin/$arch/qpdf")
+                val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull()
+                // qpdf ships as libqpdf.so in jniLibs; Android 10+ only allows executing
+                // files from the app's native library directory.
+                val binary = File(applicationInfo.nativeLibraryDir, "libqpdf.so")
                 if (!binary.exists()) {
-                    try {
-                        val assetPath = "qpdf/$arch/qpdf"
-                        assets.open(assetPath).use { source ->
-                            binary.parentFile?.mkdirs()
-                            binary.outputStream().use { destination -> source.copyTo(destination, 256 * 1024) }
-                        }
-                        binary.setExecutable(true, true)
-                    } catch (_: Exception) {
-                        input.delete()
-                        runOnUiThread {
-                            status.text = "qpdf engine is not installed for $arch.\n\nAdd a legally built Android qpdf executable at app/src/main/assets/qpdf/$arch/qpdf, rebuild, and try again."
-                            compressButton.isEnabled = true
-                        }
-                        return@execute
+                    input.delete()
+                    runOnUiThread {
+                        status.text = "qpdf engine is not available for this device (ABI: $abi). Only arm64-v8a is bundled."
+                        compressButton.isEnabled = true
                     }
+                    return@execute
                 }
-                binary.setExecutable(true, true)
                 val output = File(cacheDir, "optimized-${System.currentTimeMillis()}.pdf")
                 val process = ProcessBuilder(
                     binary.absolutePath,
