@@ -28,7 +28,7 @@ The app copies the matching asset to private storage at runtime. The workflow ta
 4. Build > Build APK(s).
 5. Debug APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions first attempts to cross-compile qpdf for Android ARM64, then builds the Android project and uploads the debug APK artifact. The first CI run is the real validation of the cross-build script; this archive has not been run through GitHub Actions.
+GitHub Actions uses the Android SDK preinstalled on the Ubuntu 24.04 runner (avoiding the retired `sdkmanager tools` setup call), installs the required platform/NDK/CMake packages, cross-compiles qpdf for Android ARM64, then builds and uploads the debug APK. The first CI run is the real validation of the cross-build script; this archive has not been run through GitHub Actions.
 
 ## Compression behavior
 Command used:
