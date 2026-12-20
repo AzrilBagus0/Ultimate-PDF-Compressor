@@ -45,8 +45,6 @@ cmake -S "$QPDF" -B "$QPDF/build-android" \
   -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
   -DANDROID_ABI="$ABI" \
   -DANDROID_PLATFORM="android-$API" \
-  -DCMAKE_C_COMPILER_TARGET="aarch64-linux-android$API" \
-  -DCMAKE_CXX_COMPILER_TARGET="aarch64-linux-android$API" \
   -DCMAKE_VERBOSE_MAKEFILE=ON \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" \
