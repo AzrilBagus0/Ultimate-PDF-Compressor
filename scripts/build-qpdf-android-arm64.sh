@@ -19,7 +19,7 @@ rm -rf "$WORK"
 mkdir -p "$WORK"
 cd "$WORK"
 
-git clone --depth 1 --branch v3.1.3 https://github.com/libjpeg-turbo/libjpeg-turbo.git
+git clone --depth 1 --branch 3.1.3 https://github.com/libjpeg-turbo/libjpeg-turbo.git
 git clone --depth 1 --branch v12.4.4 https://github.com/qpdf/qpdf.git
 
 JPEG="$WORK/libjpeg-turbo"
