@@ -12,7 +12,7 @@ Native Kotlin Android project for offline PDF optimization.
 - Reports original/output sizes and whether the result is smaller.
 
 ## Important status and limitations
-**The source project now contains a GitHub Actions build script for qpdf ARM64.** The workflow attempts to compile qpdf 12.4.4 and libjpeg-turbo 3.1.3 with the Android NDK, then places the executable in the APK assets. The binary is generated during CI, not checked into this ZIP. To build locally, install Android NDK/CMake and run `bash scripts/build-qpdf-android-arm64.sh`. To supply a prebuilt binary manually, place it in:
+**The source project now contains a GitHub Actions build script for qpdf ARM64.** The workflow attempts to compile qpdf 12.4.3 and libjpeg-turbo 3.1.3 with the Android NDK, then places the executable in the APK assets. The binary is generated during CI, not checked into this ZIP. To build locally, install Android NDK/CMake and run `bash scripts/build-qpdf-android-arm64.sh`. To supply a prebuilt binary manually, place it in:
 - `app/src/main/assets/qpdf/arm64-v8a/qpdf`
 - `app/src/main/assets/qpdf/armeabi-v7a/qpdf`
 - `app/src/main/assets/qpdf/x86_64/qpdf`

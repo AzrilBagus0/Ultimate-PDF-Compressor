@@ -1,16 +1,11 @@
-# GitHub changes for this revision
+# GitHub changes (v7)
 
 ## Edited
-- `scripts/build-qpdf-android-arm64.sh`
-  - Explicitly sets the qpdf C and C++ compiler target to `aarch64-linux-android26` for the ARM64 Android build.
-  - Enables verbose qpdf build output so any remaining linker failure exposes the complete link command in Actions logs.
+- `.github/workflows/android.yml`: pin Gradle 8.10.2 (no wrapper in repo; AGP 8.7.3 needs >= 8.9), put SDK CMake 3.31.6 + Ninja on PATH, upload native build logs even on failure, timeout, least-privilege permissions.
+- `scripts/build-qpdf-android-arm64.sh`: qpdf finds zlib/libjpeg via pkg-config, which returned the HOST x86_64 zlib and missed ARM64 libjpeg. Now uses an isolated pkg-config dir with ARM64-only zlib.pc/libjpeg.pc, plus Ninja, per-step logs and diagnostics.
+- `.gitignore`: had literal `\n` text on one line, so nothing was ignored.
+- `MainActivity.kt`: `\\n` showed as literal "\n" in the UI.
+- README/assets README: qpdf version now matches the script (12.4.3).
 
-## Added
-- No new files.
-
-## Deleted
-- No files.
-
-## Verification status
-- The uploaded Actions log showed qpdf's static library built, then the qpdf executable link failed with `--fix-cortex-a53-843419 is only supported on AArch64 targets`.
-- This change explicitly sets the Clang target triple and adds diagnostics. It has not yet been verified by a successful GitHub Actions run.
+## Not yet verified
+No NDK build could be run here. If it still fails, download the `native-build-logs` artifact and send `05-qpdf-build.log`.
