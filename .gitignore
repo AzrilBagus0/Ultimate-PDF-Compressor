@@ -1,0 +1,9 @@
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+.native-build/
+native-build-logs/
+app/src/main/assets/qpdf/arm64-v8a/
