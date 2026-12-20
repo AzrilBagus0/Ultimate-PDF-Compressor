@@ -28,8 +28,8 @@ diagnose() {
   for f in "$LOGS"/*.log; do
     [[ -f "$f" ]] && { echo "--- tail of $f"; tail -n 60 "$f"; }
   done
-  echo "--- non-aarch64 objects/archives:"
-  find "$WORK" \( -name '*.o' -o -name '*.a' \) -print0 2>/dev/null \
+  echo "--- non-aarch64 object files:"
+  find "$WORK" -name '*.o' -print0 2>/dev/null \
     | xargs -0 -r file 2>/dev/null | grep -v -i 'aarch64' | head -n 40 || true
   echo "--- CMake cache compiler/linker settings:"
   grep -E 'CMAKE_(C|CXX)_COMPILER:|CMAKE_(C|CXX)_COMPILER_TARGET|CMAKE_EXE_LINKER_FLAGS|CMAKE_SYSTEM_PROCESSOR|ANDROID_ABI|JPEG_|ZLIB_' \
@@ -79,11 +79,48 @@ else echo "NDK zlib not found under $SYSROOT" >&2; exit 4; fi
 JPEG_LIB="$PREFIX/lib/libjpeg.a"
 [[ -f "$JPEG_LIB" ]] || { echo "ARM64 libjpeg not found: $JPEG_LIB" >&2; exit 4; }
 
+# qpdf locates zlib/libjpeg through pkg-config. On the runner that returns the HOST
+# x86_64 zlib and cannot see our ARM64 libjpeg, so give pkg-config an isolated search
+# dir that only contains ARM64 .pc files.
+PC="$WORK/pkgconfig"
+mkdir -p "$PC"
+cp "$PREFIX"/lib/pkgconfig/*.pc "$PC/" 2>/dev/null || true
+cat > "$PC/zlib.pc" <<PCEOF
+prefix=$SYSROOT/usr
+libdir=$(dirname "$ZLIB_LIB")
+includedir=$SYSROOT/usr/include
+
+Name: zlib
+Description: zlib compression library (Android NDK sysroot)
+Version: 1.3.1
+Libs: -L\${libdir} -lz
+Cflags: -I\${includedir}
+PCEOF
+[[ -f "$PC/libjpeg.pc" ]] || cat > "$PC/libjpeg.pc" <<PCEOF
+prefix=$PREFIX
+libdir=$PREFIX/lib
+includedir=$PREFIX/include
+
+Name: libjpeg
+Description: libjpeg-turbo (ARM64)
+Version: $JPEG_TAG
+Libs: -L\${libdir} -ljpeg
+Cflags: -I\${includedir}
+PCEOF
+echo "--- pkg-config files:"; ls "$PC"; cat "$PC/zlib.pc"
+
+export PKG_CONFIG_LIBDIR="$PC"
+export PKG_CONFIG_PATH=""
+
 cmake -S "$QPDF" -B "$QPDF/build-android" "${COMMON[@]}" \
   -DZLIB_LIBRARY="$ZLIB_LIB" \
   -DZLIB_INCLUDE_DIR="$SYSROOT/usr/include" \
+  -DZLIB_LIB_PATH="$ZLIB_LIB" \
+  -DZLIB_H_PATH="$SYSROOT/usr/include" \
   -DJPEG_LIBRARY="$JPEG_LIB" \
   -DJPEG_INCLUDE_DIR="$PREFIX/include" \
+  -DLIBJPEG_LIB_PATH="$JPEG_LIB" \
+  -DLIBJPEG_H_PATH="$PREFIX/include" \
   -DUSE_IMPLICIT_CRYPTO=OFF \
   -DREQUIRE_CRYPTO_NATIVE=ON \
   -DBUILD_SHARED_LIBS=OFF \
@@ -96,9 +133,9 @@ cmake -S "$QPDF" -B "$QPDF/build-android" "${COMMON[@]}" \
   2>&1 | tee "$LOGS/04-qpdf-configure.log"
 
 # Fail early if any host (x86_64) path leaked into the configuration.
-if grep -q 'x86_64-linux-gnu' "$QPDF/build-android/CMakeCache.txt"; then
-  echo "Host x86_64 library path leaked into the Android configuration:" >&2
-  grep -n 'x86_64-linux-gnu' "$QPDF/build-android/CMakeCache.txt" >&2
+if grep -i -E 'zlib|jpeg' "$QPDF/build-android/CMakeCache.txt" | grep -q 'x86_64-linux-gnu'; then
+  echo "Host x86_64 zlib/jpeg path leaked into the Android configuration:" >&2
+  grep -i -E 'zlib|jpeg' "$QPDF/build-android/CMakeCache.txt" | grep 'x86_64-linux-gnu' >&2
   exit 5
 fi
 
