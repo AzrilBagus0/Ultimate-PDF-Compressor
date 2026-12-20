@@ -141,10 +141,10 @@ fi
 
 cmake --build "$QPDF/build-android" --target qpdf --verbose 2>&1 | tee "$LOGS/05-qpdf-build.log"
 
-OUT="$ROOT/app/src/main/assets/qpdf/$ABI"
+OUT="$ROOT/app/src/main/jniLibs/$ABI"
 mkdir -p "$OUT"
-cp "$QPDF/build-android/qpdf/qpdf" "$OUT/qpdf"
-chmod 755 "$OUT/qpdf"
+cp "$QPDF/build-android/qpdf/qpdf" "$OUT/libqpdf.so"
+chmod 755 "$OUT/libqpdf.so"
 
-file "$OUT/qpdf" | tee "$LOGS/06-result.log"
-file "$OUT/qpdf" | grep -qi 'aarch64' || { echo "Built qpdf is not aarch64!" >&2; exit 3; }
+file "$OUT/libqpdf.so" | tee "$LOGS/06-result.log"
+file "$OUT/libqpdf.so" | grep -qi 'aarch64' || { echo "Built qpdf is not aarch64!" >&2; exit 3; }
