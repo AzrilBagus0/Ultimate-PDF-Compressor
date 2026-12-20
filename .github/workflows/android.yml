@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -64,8 +64,8 @@ jobs:
 
       - name: Confirm qpdf ARM64 asset exists
         run: |
-          test -x app/src/main/assets/qpdf/arm64-v8a/qpdf
-          file app/src/main/assets/qpdf/arm64-v8a/qpdf
+          test -x app/src/main/jniLibs/arm64-v8a/libqpdf.so
+          file app/src/main/jniLibs/arm64-v8a/libqpdf.so
 
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace
@@ -75,3 +75,18 @@ jobs:
           name: UltimatePDFCompressor-debug-arm64
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Rename APK
+        if: github.event_name != 'pull_request'
+        run: cp app/build/outputs/apk/debug/app-debug.apk UltimatePDFCompressor-build-${{ github.run_number }}.apk
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          body: |
+            Automatic debug build (ARM64) from commit ${{ github.sha }}.
+          prerelease: true
+          files: UltimatePDFCompressor-build-${{ github.run_number }}.apk
